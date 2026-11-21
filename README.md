@@ -1,208 +1,283 @@
-# 🤖 AI Job Application Agent
+# AI Job Application Agent
 
-Zero-cost, fully automated job hunting agent that scrapes openings,
-finds hiring manager emails, generates personalized cold emails via Google Gemini,
-and sends them from your Gmail — hands-free.
+A Python-based job hunting agent that automates job discovery, recruiter research, and personalized cold email outreach.
 
----
+Job hunting involves a lot of repetitive work: searching across job portals, researching companies, finding hiring contacts, and writing individual emails. I built this project to automate as much of that process as possible.
 
-## 🗂 File Structure
+It uses Google Gemini to generate personalized outreach emails, Gmail to send them, and SQLite to keep track of jobs and previous interactions.
 
-```
+The idea is simple: spend less time on repetitive job-search tasks and more time connecting with people and exploring opportunities.
+
+## What it does
+
+**1. Job Discovery**
+
+Collects job openings from multiple platforms, including:
+- RemoteOK
+- Indeed
+- LinkedIn
+- Himalayas
+- Wellfound
+
+**2. Job Filtering**
+
+Evaluates job descriptions against your skills, experience, and professional background to identify relevant opportunities.
+
+**3. Contact Discovery**
+
+Looks for publicly available recruiter and hiring manager contact information using:
+- DuckDuckGo searches
+- Company website searches
+- Hunter.io (optional)
+- Email pattern detection
+
+**4. Personalized Email Generation**
+
+Uses Google Gemini to generate cold emails based on:
+- The job description
+- Company information
+- Your professional background
+- Relevant skills and achievements
+
+The goal is to make each email relevant to the opportunity instead of sending the same generic message everywhere.
+
+**5. Email Delivery**
+
+Uses Gmail SMTP to send generated emails. You can review the emails first using dry-run mode before enabling actual delivery.
+
+**6. Application Tracking**
+
+Uses a local SQLite database to maintain job listings, discovered contacts, and email history. This helps avoid duplicate outreach and keeps track of previous interactions.
+
+## Project Structure
+
+```text
 job_agent/
-├── config.py           ← YOUR SETTINGS HERE (profile, API keys)
-├── orchestrator.py     ← Main entry point — run this
-├── job_scraper.py      ← Scrapes LinkedIn, Indeed, RemoteOK, etc.
-├── contact_finder.py   ← Finds hiring manager emails
-├── email_generator.py  ← Gemini AI writes personalized emails
-├── email_sender.py     ← Gmail SMTP sends the emails
-├── tracker.py          ← SQLite DB for deduplication & tracking
-├── requirements.txt    ← Python dependencies
-├── colab_setup.py      ← Google Colab instructions
-└── agent_data/         ← Auto-created: DB, logs, email drafts
+│
+├── config.py           # Profile, API keys and settings
+├── orchestrator.py     # Main execution pipeline
+├── job_scraper.py      # Job listing collection
+├── contact_finder.py   # Recruiter and company contact discovery
+├── email_generator.py  # Gemini-powered email generation
+├── email_sender.py     # Gmail SMTP integration
+├── tracker.py          # SQLite database and tracking
+├── requirements.txt    # Python dependencies
+├── colab_setup.py      # Google Colab setup
+│
+└── agent_data/
+    ├── jobs.db
+    ├── agent.log
+    └── emails/
 ```
 
----
+## Getting Started
 
-## ⚡ Quick Start (15 minutes)
+### 1. Clone the repository
 
-### Step 1 — Install Python dependencies
+```bash
+git clone <your-repository-url>
+cd job_agent
+```
+
+### 2. Install dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### Step 2 — Get your API keys (all FREE)
+### 3. Configure API keys
 
-#### A. Gemini API Key
-1. Go to https://console.cloud.google.com/ai-platform/
-2. Sign up and enable the Generative AI API
-3. Create an API key and copy it
-4. Paste into `config.py` → `GEMINI_API_KEY`
+The project uses a few external services.
 
-#### B. Gmail App Password
-1. Go to https://myaccount.google.com
-2. Security → **2-Step Verification** (must enable first)
-3. Security → **App Passwords**
-4. Select "Mail" → "Windows Computer" → Generate
-5. Copy the **16-character password** → `config.py` → `GMAIL_APP_PASSWORD`
+**Google Gemini**
 
-> ⚠️ NEVER use your real Gmail password. App Passwords are separate.
+Get your API key from [Google AI Studio](https://aistudio.google.com/apikey).
 
-#### C. Hunter.io (optional — 50 free searches/month)
-1. Go to https://hunter.io
-2. Create free account
-3. Dashboard → API → Copy key → `config.py` → `HUNTER_API_KEY`
+Add it to `config.py`:
 
-### Step 3 — Fill in your profile
+```python
+GEMINI_API_KEY = "your_api_key"
+```
 
-Open `config.py` and edit the `CANDIDATE` section:
-- Your name, email, LinkedIn
-- A 3–5 sentence summary of your background
-- Your top skills
-- 2–3 key achievements (one-liner each)
+**Gmail SMTP**
 
-### Step 4 — Test (dry run)
+To send emails through Gmail:
+
+1. Enable 2-Step Verification on your Google account.
+2. Visit [Google App Passwords](https://myaccount.google.com/apppasswords).
+3. Generate an App Password.
+4. Add your Gmail address and App Password to `config.py`.
+
+```python
+GMAIL_ADDRESS = "your_email@gmail.com"
+GMAIL_APP_PASSWORD = "your_app_password"
+```
+
+Never use your regular Gmail password.
+
+**Hunter.io (Optional)**
+
+Hunter.io can help discover publicly available professional email addresses.
+
+Get an API key from [Hunter.io](https://hunter.io/) and add it to your configuration.
+
+### 4. Configure your profile
+
+Open `config.py` and update the `CANDIDATE` section.
+
+Include:
+- Name and contact details
+- LinkedIn profile
+- Professional summary
+- Skills and areas of expertise
+- Key achievements
+
+The more relevant information you provide, the better the generated emails will be.
+
+### 5. Run the agent
 
 ```bash
 python orchestrator.py
 ```
 
-`DRY_RUN = True` by default — emails are saved to `agent_data/emails/` but NOT sent.
-Review the generated emails there.
+By default, the agent runs in dry-run mode. Generated emails are saved locally instead of being sent.
 
-### Step 5 — Go live
+Review the generated emails inside:
 
-In `config.py`:
+```text
+agent_data/emails/
+```
+
+Once you're satisfied with the output, you can enable email delivery in `config.py`:
+
 ```python
 DRY_RUN = False
-MAX_EMAILS_PER_RUN = 5   # Start with 5 to be safe
+MAX_EMAILS_PER_RUN = 5
 ```
 
-Then:
-```bash
-python orchestrator.py
+Then run the agent again.
+
+## How It Works
+
+```text
+       Job Platforms
+             |
+             v
+        Job Scraper
+             |
+             v
+      Relevance Scoring
+             |
+             v
+       Contact Finder
+             |
+             v
+     Company Research
+             |
+             v
+     Gemini AI Generator
+             |
+             v
+       Email Review
+             |
+             v
+        Gmail SMTP
+             |
+             v
+      SQLite Database
 ```
 
----
+Each component has a separate responsibility, so individual parts can be modified or extended without changing the entire pipeline.
 
-## 🏗 Architecture
+## Configuration
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                   orchestrator.py                        │
-│                  (Pipeline Control)                      │
-└──┬──────────┬──────────────┬──────────────┬─────────────┘
-   │          │              │              │
-   ▼          ▼              ▼              ▼
-job_scraper  contact_finder  email_generator  email_sender
-   │          │              │              │
-   ▼          ▼              ▼              ▼
-RemoteOK    DuckDuckGo      Gemini API    Gmail SMTP
-Indeed      Website scrape  (gemini-1.5-pro) (App Password)
-LinkedIn    Hunter.io       Gemini model
-Himalayas   Pattern guess
-Wellfound
-   │
-   ▼
-tracker.py (SQLite)
-  - Deduplication
-  - Email history
-  - Follow-up scheduling
-```
-
----
-
-## 📊 What Gets Tracked
-
-The SQLite database (`agent_data/jobs.db`) tracks:
-
-| Table | What it stores |
-|-------|---------------|
-| `jobs` | All scraped job listings with scores |
-| `contacts` | Emails found per company |
-| `emails_sent` | Full log of every email sent |
-
-This means:
-- ✅ Never email the same company twice (unless you want to)
-- ✅ Know which jobs have been emailed vs. new
-- ✅ Auto-schedule follow-ups after N days
-
----
-
-## 🔧 Configuration Reference
+You can customize the execution through `config.py`.
 
 | Setting | Default | Description |
-|---------|---------|-------------|
-| `DRY_RUN` | `True` | Save emails without sending |
-| `MAX_EMAILS_PER_RUN` | `10` | Safety cap |
-| `FOLLOW_UP_DAYS` | `5` | Days before follow-up |
-| `DELAY_BETWEEN_EMAILS` | `30` | Seconds between sends |
-| `MIN_RELEVANCE_SCORE` | `40` | Skip jobs below this score |
+|---|---|---|
+| `DRY_RUN` | `True` | Generate emails without sending |
+| `MAX_EMAILS_PER_RUN` | `10` | Maximum emails per execution |
+| `FOLLOW_UP_DAYS` | `5` | Follow-up interval |
+| `DELAY_BETWEEN_EMAILS` | `30` | Delay between emails in seconds |
+| `MIN_RELEVANCE_SCORE` | `40` | Minimum job relevance score |
 
----
+## Database & Tracking
 
-## 🐛 Troubleshooting
+The project uses SQLite, so there is no separate database server to configure.
 
-**"Gmail auth failed"**
-→ You used your real password. Generate an App Password instead.
-→ Make sure 2-Step Verification is ON first.
+| Table | Description |
+|---|---|
+| `jobs` | Collected job listings and relevance scores |
+| `contacts` | Discovered recruiter and company contacts |
+| `emails_sent` | Email history and sending records |
 
-**"Gemini API error"**
-→ Check your API key in config.py
-→ Make sure your `GEMINI_API_KEY` is set and the Generative AI API is enabled in Google Cloud.
+The database helps maintain a record of previously discovered opportunities and outreach activity.
 
-**"No jobs found"**
-→ Indeed/LinkedIn may be rate-limiting. Wait 30 minutes and retry.
-→ Check agent_data/agent.log for details.
+## Running Automatically
 
-**"Domain not found for company X"**
-→ DuckDuckGo search returned no useful results.
-→ The agent will fall back to generic emails (hr@company.com etc.)
+You can schedule the agent to run daily using cron on macOS or Linux.
 
----
+Open your crontab:
 
-## 📈 Scaling Up
-
-| Feature | How to enable |
-|---------|--------------|
-| More job sources | Add a scraper function to `job_scraper.py` |
-| Better email finding | Add ZeroMX verification (free) |
-| Resume attachment | Set `attachment_path` in `email_sender.py` |
-| Daily auto-run | Use `cron` (Mac/Linux) or Task Scheduler (Windows) |
-| Track replies | Connect Gmail API to monitor inbox |
-
-### Cron setup (run daily at 9am):
 ```bash
-# Edit crontab
 crontab -e
+```
 
-# Add this line:
+Add:
+
+```bash
 0 9 * * * cd /path/to/job_agent && python orchestrator.py >> agent_data/cron.log 2>&1
 ```
 
+This schedules the agent to run every day at 9 AM.
+
+## Potential Improvements
+
+Some features I'd like to explore in future iterations:
+
+- Resume analysis and job-description matching.
+- More job board and company career-page integrations.
+- Better email verification and contact discovery.
+- Gmail API integration for tracking replies.
+- A dashboard for monitoring applications and responses.
+- Improved follow-up management.
+- Better filtering based on experience, location, and salary expectations.
+
+## Tech Stack
+
+- **Language:** Python
+- **AI:** Google Gemini
+- **Email:** Gmail SMTP
+- **Database:** SQLite
+- **Job Discovery:** RemoteOK, Indeed, LinkedIn, Himalayas, Wellfound
+- **Contact Discovery:** DuckDuckGo, Hunter.io
+- **Web Scraping:** BeautifulSoup, Requests
+
+## Cost
+
+The project is designed around free-tier services.
+
+| Service | Purpose |
+|---|---|
+| Google Gemini | Email generation |
+| Gmail SMTP | Email delivery |
+| Hunter.io | Optional contact discovery |
+| SQLite | Local database |
+| RemoteOK / Himalayas | Job discovery |
+
+Usage limits and pricing depend on the respective service providers. This is not a guarantee of unlimited free usage.
+
+## Disclaimer
+
+This project is intended for personal job discovery and professional outreach.
+
+- Verify job listings and contact details before reaching out.
+- Respect the terms of service and scraping policies of job platforms.
+- Avoid sending unsolicited emails in bulk.
+- Review AI-generated emails before enabling automatic delivery.
+- Never misrepresent your professional experience or qualifications.
+- Keep your API keys and email credentials private.
+
 ---
 
-## ⚖️ Legal & Ethics
-
-- Only apply to publicly posted jobs
-- Never misrepresent your background
-- Respect robots.txt and rate limits
-- Keep email volume low (5–10/day)
-- Review AI-generated emails before going live
-
----
-
-## 🆓 Cost Breakdown
-
-| Service | Free Tier |
-|---------|-----------|
-| Gemini API | Google Cloud free tier credits may apply |
-| Gmail SMTP | Free (unlimited with App Password) |
-| Hunter.io | 50 searches/month |
-| RemoteOK API | Unlimited |
-| Himalayas API | Unlimited |
-| Indeed scraping | Free (rate-limited) |
-| LinkedIn scraping | Free (rate-limited) |
-
-**Total cost to run: $0/month** (within free tiers)
+Built to automate the repetitive parts of job hunting, so there's more time to focus on finding the right opportunity and making meaningful connections.
